@@ -6,22 +6,30 @@ import {
 } from "../../hooks/useSettings";
 import { MenuCheckboxItem, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator } from "../ui/menu";
 import {
-  isDefaultThreadDetailsOrder,
-  isDefaultThreadDetailsVisibility,
-  resolveThreadDetailsOrder,
+  isDefaultThreadDetails,
   resolveThreadDetailsVisibility,
-  RESET_THREAD_DETAILS_ITEMS,
+  RESET_THREAD_DETAILS,
   setThreadDetailsItem,
   THREAD_DETAILS_ITEMS,
 } from "./threadDetailsItems";
 
-/** Menu body that shows and hides thread details items. The card's context menu and Settings share it. */
-export function ThreadDetailsItemsMenuItems() {
+/** Menu body with the thread details card's options. The card's context menu and Settings share it. */
+export function ThreadDetailsItemsMenuItems({ onCard = false }: { onCard?: boolean }) {
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
-  const order = useClientSettings(resolveThreadDetailsOrder);
+  const openByDefault = useClientSettings((settings) => settings.threadDetailsOpenByDefault);
+  const isDefault = useClientSettings(isDefaultThreadDetails);
   const m = useMessages();
   return (
     <>
+      <MenuCheckboxItem
+        checked={openByDefault}
+        // Unchecking can close the card, and a menu left open would return with it.
+        closeOnClick={onCard}
+        onCheckedChange={(checked) => updateClientSettings({ threadDetailsOpenByDefault: checked })}
+      >
+        <T>Open by default</T>
+      </MenuCheckboxItem>
+      <MenuSeparator />
       <MenuGroup>
         <MenuGroupLabel>
           <T>Show in thread details</T>
@@ -41,12 +49,7 @@ export function ThreadDetailsItemsMenuItems() {
         ))}
       </MenuGroup>
       <MenuSeparator />
-      <MenuItem
-        disabled={
-          isDefaultThreadDetailsVisibility(visibility) && isDefaultThreadDetailsOrder(order)
-        }
-        onClick={() => updateClientSettings(RESET_THREAD_DETAILS_ITEMS)}
-      >
+      <MenuItem disabled={isDefault} onClick={() => updateClientSettings(RESET_THREAD_DETAILS)}>
         <T>Reset to default</T>
       </MenuItem>
     </>

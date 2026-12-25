@@ -84,10 +84,6 @@ export function setThreadDetailsItem(
     : next;
 }
 
-export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibility) {
-  return THREAD_DETAILS_ITEMS.every((item) => visibility[item.id] === item.defaultVisible);
-}
-
 // The card's movable blocks. A block in a group shares one section with group neighbors next to it.
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_BLOCKS = [
@@ -148,12 +144,26 @@ export function moveThreadDetailsBlock(
   return isDefaultThreadDetailsOrder(next) ? [] : next;
 }
 
-export function isDefaultThreadDetailsOrder(order: ReadonlyArray<ThreadDetailsBlockId>) {
+function isDefaultThreadDetailsOrder(order: ReadonlyArray<ThreadDetailsBlockId>) {
   return order.join() === DEFAULT_BLOCK_ORDER.join();
 }
 
+/** Whether `RESET_THREAD_DETAILS` would change nothing. */
+export function isDefaultThreadDetails(
+  settings: ThreadDetailsItemSettings &
+    Pick<ClientSettings, "threadDetailsOrder" | "threadDetailsOpenByDefault">,
+) {
+  const visibility = resolveThreadDetailsVisibility(settings);
+  return (
+    settings.threadDetailsOpenByDefault &&
+    THREAD_DETAILS_ITEMS.every((item) => visibility[item.id] === item.defaultVisible) &&
+    isDefaultThreadDetailsOrder(resolveThreadDetailsOrder(settings))
+  );
+}
+
 /** Also clears the retired Labs flag, so Usage and Context return to off. */
-export const RESET_THREAD_DETAILS_ITEMS = {
+export const RESET_THREAD_DETAILS = {
+  threadDetailsOpenByDefault: true,
   threadDetailsItems: {},
   threadDetailsOrder: [],
   threadDetailsUsageEnabled: false,

@@ -460,6 +460,7 @@ describe("rightPanelStore", () => {
         useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
         refA,
         "popover",
+        true,
       );
     store.open(refA, "subagents");
     store.setThreadPanelOpen(refA, "popover", true);
@@ -469,6 +470,26 @@ describe("rightPanelStore", () => {
     expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)?.id).toBe(
       "thread:child-1",
     );
+  });
+
+  it("keeps each thread's own thread details choice over the default, across a reload", async () => {
+    const store = useRightPanelStore.getState();
+    const inlineOpen = (ref: typeof refA, openByDefault: boolean) =>
+      selectThreadPanelOpen(
+        useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
+        ref,
+        "inline",
+        openByDefault,
+      );
+    const untouched = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-C"));
+    store.setThreadPanelOpen(refA, "inline", true);
+    store.setThreadPanelOpen(refB, "inline", false);
+    await reloadRightPanelStore();
+    for (const openByDefault of [true, false]) {
+      expect(inlineOpen(refA, openByDefault)).toBe(true);
+      expect(inlineOpen(refB, openByDefault)).toBe(false);
+      expect(inlineOpen(untouched, openByDefault)).toBe(openByDefault);
+    }
   });
 
   it("keeps saved linked threads it can show and drops surfaces it cannot", () => {
