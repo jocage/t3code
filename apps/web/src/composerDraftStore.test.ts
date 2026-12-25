@@ -103,6 +103,7 @@ import {
 import { formatTerminalContextReference, type TerminalContextDraft } from "./lib/terminalContext";
 import { createDeferredStorage } from "./lib/storage";
 import { questionAttachmentDraftId } from "./questionAttachments";
+import { selectThreadPanelOpen, useRightPanelStore } from "./rightPanelStore";
 
 function makeImage(input: {
   id: string;
@@ -1269,6 +1270,45 @@ describe("composerDraftStore project draft thread mapping", () => {
       envMode: "worktree",
       startFromOrigin: true,
     });
+  });
+
+  it("keeps the thread details choice when a draft changes machine or thread id", () => {
+    const store = useComposerDraftStore.getState();
+    const inlineOpen = (id: DraftId, openByDefault: boolean) => {
+      const draft = store.getDraftSession(id)!;
+      return selectThreadPanelOpen(
+        useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
+        scopeThreadRef(draft.environmentId, draft.threadId),
+        "inline",
+        openByDefault,
+      );
+    };
+    store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+    store.setPrompt(draftId, "keep this draft");
+    store.setProjectDraftThreadId(projectRef, otherDraftId, { threadId: otherThreadId });
+    const setOpen = (environmentId: EnvironmentId, open: boolean) =>
+      useRightPanelStore
+        .getState()
+        .setThreadPanelOpen(scopeThreadRef(environmentId, threadId), "inline", open);
+    setOpen(TEST_ENVIRONMENT_ID, true);
+
+    store.setDraftThreadContext(draftId, { projectRef: remoteProjectRef });
+    store.setDraftThreadContext(otherDraftId, { projectRef: remoteProjectRef });
+    expect(inlineOpen(draftId, false)).toBe(true);
+    expect(inlineOpen(otherDraftId, false)).toBe(false);
+    expect(inlineOpen(otherDraftId, true)).toBe(true);
+
+    // A choice made on the new machine replaces the one left behind on the first.
+    setOpen(OTHER_TEST_ENVIRONMENT_ID, false);
+    store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+    expect(inlineOpen(draftId, true)).toBe(false);
+
+    restoreFailedDraftThread(
+      draftId,
+      store.getDraftSession(draftId)!,
+      ThreadId.make("retry-thread"),
+    );
+    expect(inlineOpen(draftId, true)).toBe(false);
   });
 
   it.each(["setProjectDraftThreadId"] as const)(

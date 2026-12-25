@@ -126,6 +126,7 @@ import { draftModelSelectionApplies } from "./lib/chatThreadActions";
 import { createComposerDraftImageStorage } from "./lib/composerDraftImageStorage";
 import { createDeferredStorage, createMemoryStorage, mergeTabRecord } from "./lib/storage";
 import { getDefaultServerModel } from "./providerModels";
+import { useRightPanelStore } from "./rightPanelStore";
 import {
   replaceComposerContextReferences,
   toComposerContextId,
@@ -5226,6 +5227,23 @@ const useUnsentDraftKeysStore = create<{ readonly keys: ReadonlySet<string> }>((
   keys: computeUnsentDraftKeys(useComposerDraftStore.getState()),
 }));
 
+// The choice is stored per machine and thread id, and an unsent draft can change either.
+function carryThreadDetailsChoices(
+  next: ComposerDraftStoreState["draftThreadsByThreadKey"],
+  previous: ComposerDraftStoreState["draftThreadsByThreadKey"],
+) {
+  for (const [draftId, draft] of Object.entries(next)) {
+    const before = previous[draftId];
+    if (!before || before === draft) continue;
+    const from = scopeThreadRef(before.environmentId, before.threadId);
+    const to = scopeThreadRef(draft.environmentId, draft.threadId);
+    if (scopedThreadRefsEqual(from, to)) continue;
+    const panels = useRightPanelStore.getState();
+    const inlineOpen = panels.threadPanelVisibilityByThreadKey[scopedThreadKey(from)]?.inlineOpen;
+    if (inlineOpen !== undefined) panels.setThreadPanelOpen(to, "inline", inlineOpen);
+  }
+}
+
 useComposerDraftStore.subscribe((next, previous) => {
   if (
     next.draftsByThreadKey === previous.draftsByThreadKey &&
@@ -5238,6 +5256,9 @@ useComposerDraftStore.subscribe((next, previous) => {
     if (draft !== previous.draftsByThreadKey[key] && !composerDraftHasUserContent(draft)) {
       followUpDraftKeys.delete(key);
     }
+  }
+  if (next.draftThreadsByThreadKey !== previous.draftThreadsByThreadKey) {
+    carryThreadDetailsChoices(next.draftThreadsByThreadKey, previous.draftThreadsByThreadKey);
   }
   const nextKeys = computeUnsentDraftKeys(next);
   if (!sameStringSet(useUnsentDraftKeysStore.getState().keys, nextKeys)) {
